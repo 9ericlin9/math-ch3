@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3-2 等量公理操作台｜試玩版</title>
+<meta name="claude:search" content="A Traditional Chinese math practice game for solving one-step and two-step linear equations with the equality axiom. Players pick an operation and type a number to apply to both sides on a chalkboard, earning stars as a cute balance-spirit mascot levels up, ending in a boss battle. Warm cream and chalkboard-green theme with an on-screen keypad.">
+<style>
+  :root {
+    --ink: #3b2a24;
+    --muted: #7c6256;
+    --border: #e8d6bf;
+    --shadow: #d9c2a5;
+    --chalk: #f8fafc;
+    --yellow: #fde68a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Huninn", "Zen Maru Gothic", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
+    color: var(--ink);
+    min-height: 100vh;
+    background-color: #f6efe3;
+    background-image: radial-gradient(rgba(201, 168, 120, 0.18) 2px, transparent 2px);
+    background-size: 28px 28px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button { font-family: inherit; touch-action: manipulation; cursor: pointer; }
+  button:disabled { cursor: default; }
+  [hidden] { display: none !important; }
+  /* 整個畫面剛好一個螢幕高：黑板吃掉剩下的高度，式子變長就在黑板裡捲動，下方按鈕永遠看得到 */
+  .wrap { max-width: 760px; margin: 0 auto; padding: 6px 10px 8px; display: flex; flex-direction: column; height: 100vh; height: 100dvh; max-height: 1000px; }
+  .wrap > * { flex: 0 0 auto; }
+
+  /* ===== 上方列 ===== */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+    background: #fff; border: 2.5px solid var(--border); border-radius: 16px; box-shadow: 0 3px 0 var(--shadow);
+    padding: 5px 10px; margin-bottom: 6px;
+  }
+  .brand { font-weight: 900; font-size: 1.02rem; line-height: 1.2; }
+  .brand small { display: block; font-size: 0.7rem; color: var(--muted); font-weight: 700; }
+  .top-mid { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+  .chip { font-size: 0.75rem; font-weight: 900; padding: 2px 9px; border-radius: 99px; border: 1.5px solid; white-space: nowrap; }
+  .chip.level { background: #fff7ed; color: #9a3412; border-color: #fdba74; }
+  .chip.stars { background: #fefce8; color: #854d0e; border-color: #fde047; }
+  .chip.title { background: #ecfdf5; color: #065f46; border-color: #6ee7b7; }
+  .chip.title.pop { animation: chipPop 0.7s ease; }
+  body.boss .chip.level { background: #ede9fe; color: #5b21b6; border-color: #c4b5fd; }
+  .tools { display: flex; gap: 5px; }
+  .icon-btn {
+    height: 30px; min-width: 30px; padding: 0 8px; border-radius: 9px; border: 2px solid var(--border);
+    background: #fffaf2; font-size: 0.8rem; font-weight: 800; color: var(--ink); white-space: nowrap;
+  }
+  .icon-btn:hover { background: #ffedd5; }
+  a.icon-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+
+  /* ===== 大魔王戰場 ===== */
+  .battle {
+    position: relative; display: flex; align-items: flex-end; justify-content: space-between;
+    height: 110px; margin-bottom: 6px; padding: 4px 20px 3px; border-radius: 16px; overflow: hidden;
+    background:
+      radial-gradient(ellipse at 50% 130%, rgba(167, 139, 250, 0.75) 0%, transparent 62%),
+      linear-gradient(180deg, #1e1b4b, #312e81);
+    border: 2.5px solid #6d28d9; box-shadow: 0 4px 0 #3b0764;
+  }
+  .battle::before {
+    content: "✦　✧　　✦　　✧　✦　　✧"; position: absolute; top: 6px; left: 0; right: 0;
+    text-align: center; color: rgba(255, 255, 255, 0.35); font-size: 0.72rem; letter-spacing: 6px;
+  }
+  .fighter { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; }
+  .f-sprite { width: 70px; height: 70px; }
+  .f-sprite svg { width: 100%; height: 100%; overflow: visible; }
+  .f-name { font-size: 0.7rem; font-weight: 900; color: #ede9fe; background: rgba(0, 0, 0, 0.35); border-radius: 99px; padding: 0 9px; margin-top: -2px; }
+  .boss-hp { position: relative; width: 118px; height: 13px; background: rgba(0, 0, 0, 0.5); border: 1.5px solid #fff; border-radius: 99px; overflow: hidden; margin-bottom: 2px; }
+  .boss-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ef4444, #f97316, #fde047); transition: width 0.5s ease; }
+  .boss-hp span { position: absolute; inset: 0; text-align: center; font-size: 0.62rem; font-weight: 900; color: #fff; line-height: 13px; text-shadow: 0 1px 2px #000; }
+  .battle-mid { align-self: center; color: rgba(255, 255, 255, 0.45); font-weight: 900; font-size: 1.15rem; letter-spacing: 1px; }
+  .battle-fx { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
+  .shot { position: absolute; top: 44%; left: 20%; font-size: 1.7rem; animation: shotFly 0.42s ease-in forwards; }
+  .shot.big { font-size: 2.4rem; top: 36%; }
+  .float { position: absolute; font-weight: 900; text-shadow: 0 2px 3px #000; white-space: nowrap; animation: floatUp 1s ease-out forwards; }
+  .float.dmg { top: 14%; right: 12%; color: #fde047; font-size: 1.15rem; }
+  .float.taunt { top: 12%; right: 22%; color: #fca5a5; font-size: 0.88rem; }
+  .float.ko { top: 28%; left: 0; right: 0; text-align: center; color: #fde047; font-size: 1.8rem; }
+  .f-sprite.attack { animation: heroAtk 0.45s ease; }
+  .f-sprite.hurt { animation: heroHurt 0.5s ease; }
+  .f-sprite.hit { animation: bossHit 0.5s ease; }
+  .f-sprite.laugh { animation: bossLaugh 0.7s ease; }
+  .f-sprite.lunge { animation: bossLunge 0.5s ease; }
+  .f-sprite.ko { animation: bossKO 1.2s ease forwards; }
+  body.boss .feedback .mascot { display: none; }
+  body.boss .feedback { padding-left: 10px; }
+
+  /* ===== 黑板 ===== */
+  .wrap > .board-frame { flex: 1 1 auto; min-height: 140px; display: flex; flex-direction: column; }
+  .board-frame { background: linear-gradient(180deg, #a8774d, #8a5b36); border-radius: 18px; padding: 6px; box-shadow: 0 4px 0 #6b4429; margin-bottom: 6px; }
+  .board {
+    flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+    position: relative; color: var(--chalk); border-radius: 10px; padding: 6px 10px;
+    background:
+      radial-gradient(ellipse at 25% 15%, rgba(255, 255, 255, 0.08), transparent 55%),
+      linear-gradient(180deg, #2f5e4f, #264f42);
+  }
+  .board-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .stage-name { font-size: 0.78rem; font-weight: 900; color: #cfe8dc; }
+  .board-btns { display: flex; gap: 5px; }
+  .chalk-btn {
+    background: transparent; border: 1.5px solid rgba(255, 255, 255, 0.38); color: #e2f3ea;
+    border-radius: 99px; font-size: 0.74rem; font-weight: 800; padding: 2px 10px;
+  }
+  .chalk-btn:hover { background: rgba(255, 255, 255, 0.1); }
+  .board-head, .goal { flex: none; }
+  /* 黑板內容：步驟少時置中，步驟多時從上往下排、在黑板裡捲動（自動捲到最新一步） */
+  .sheet { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 2px; display: flex; flex-direction: column; }
+  .sheet > * { flex: none; }
+  .sheet > :first-child { margin-top: auto; }
+  .sheet > :last-child { margin-bottom: auto; }
+  .line { text-align: center; font-size: 1.15rem; font-weight: 800; padding: 1px 0; white-space: nowrap; overflow-x: auto; overflow-y: hidden; }
+  .line.start { font-size: 1.02rem; opacity: 0.88; }
+  .line.current { font-size: 1.8rem; font-weight: 900; opacity: 1; padding: 4px 0 2px; }
+  .tag {
+    display: inline-block; font-size: 0.66rem; font-weight: 900; color: #1f3d33; background: #cfe8dc;
+    border-radius: 99px; padding: 0 7px; margin-right: 8px; vertical-align: middle; font-style: normal;
+  }
+  .step { border-top: 1.5px dashed rgba(255, 255, 255, 0.22); padding: 3px 0 1px; }
+  .step.fresh { animation: chalkIn 0.45s ease; }
+  .step-head { font-size: 0.82rem; font-weight: 900; color: var(--yellow); }
+  .step-raw { font-size: 1rem; opacity: 0.78; text-align: center; white-space: nowrap; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+  .hl { color: var(--yellow); font-weight: 900; }
+  .frac.hl-frac { font-size: 0.86em; margin: 0 3px; }
+  .frac.hl-frac > .num { border-bottom-color: var(--yellow); padding: 0 6px 2px; }
+  .goal { font-size: 0.74rem; color: #b7d8c8; font-weight: 700; text-align: center; margin-top: 3px; }
+  .board.shake { animation: shake 0.38s ease; }
+
+  i.var { font-family: "Times New Roman", Georgia, serif; font-style: italic; font-weight: 700; font-size: 1.1em; padding-right: 1px; }
+  .frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 2px; font-size: 0.72em; line-height: 1.12; }
+  .frac .num { border-bottom: 2px solid currentColor; padding: 0 4px 1px; }
+  .frac .den { padding: 1px 4px 0; }
+
+  /* ===== 平平＋對話框 ===== */
+  .feedback {
+    display: flex; gap: 8px; align-items: center; min-height: 50px;
+    background: #fff; border: 2.5px solid var(--border); border-radius: 14px; box-shadow: 0 3px 0 var(--shadow);
+    padding: 3px 10px 3px 3px; margin-bottom: 6px;
+  }
+  .mascot { width: 48px; height: 48px; flex: 0 0 auto; }
+  .mascot svg { width: 100%; height: 100%; overflow: visible; }
+  .mascot.hop svg { animation: hop 0.45s ease; }
+  .feedback .msg { font-size: 0.92rem; font-weight: 800; line-height: 1.45; }
+  .feedback .tip { display: block; margin-top: 2px; font-size: 0.84rem; color: #0f766e; }
+  .feedback.good { border-color: #86efac; background: #f0fdf4; color: #14532d; }
+  .feedback.warn { border-color: #fdba74; background: #fff7ed; color: #9a3412; }
+  .feedback.bad { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
+  .feedback.pop { animation: popIn 0.25s ease; }
+  .bal { transform-origin: 20px 44px; }
+  .bal.wobble { animation: balWobble 0.9s ease; }
+
+  /* ===== 操作面板：① 選運算 → ② 輸入數字 → ③ 確定 ===== */
+  .panel { background: #fff; border: 2.5px solid var(--border); border-radius: 18px; box-shadow: 0 4px 0 var(--shadow); padding: 7px 8px 9px; }
+  .op-row { display: grid; grid-template-columns: auto repeat(4, 1fr); gap: 6px; align-items: center; margin-bottom: 6px; }
+  .op-row .lead { font-size: 0.82rem; font-weight: 900; color: var(--muted); line-height: 1.25; text-align: center; }
+  .op-btn {
+    height: 46px; border-radius: 14px; color: #fff; border: 2.5px solid transparent; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05;
+    transition: transform 0.1s, opacity 0.15s;
+  }
+  .op-btn .sym { font-size: 1.4rem; font-weight: 900; }
+  .op-btn small { font-size: 0.72rem; font-weight: 900; }
+  .op-btn:active { transform: translateY(2px); }
+  .op-add { background: linear-gradient(180deg, #4ade80, #16a34a); border-color: #15803d; }
+  .op-sub { background: linear-gradient(180deg, #60a5fa, #2563eb); border-color: #1e40af; }
+  .op-mul { background: linear-gradient(180deg, #fb923c, #ea580c); border-color: #9a3412; }
+  .op-div { background: linear-gradient(180deg, #c084fc, #9333ea); border-color: #6b21a8; }
+  .op-row.has-sel .op-btn:not(.sel) { opacity: 0.45; }
+  .op-btn.sel { outline: 4px solid #facc15; outline-offset: 2px; transform: translateY(-2px); }
+
+  .operand-row {
+    display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px;
+    background: #fdf6ea; border: 2px dashed #e5c9a4; border-radius: 12px; padding: 2px 10px; margin-bottom: 6px;
+    font-size: 1.3rem; font-weight: 900;
+  }
+  .operand-row.await { border-color: #f59e0b; background: #fffbeb; }
+  .operand-row .pre { font-size: 0.95rem; color: var(--muted); font-weight: 900; }
+  .operand-row .opword { font-size: 1.1rem; color: #c2410c; font-weight: 900; min-width: 1.4em; text-align: center; }
+  .operand-row .guide { font-size: 0.78rem; color: #b45309; font-weight: 900; margin-left: 4px; white-space: nowrap; }
+  .operand-box { min-width: 78px; text-align: center; border-bottom: 3px solid #f59e0b; padding: 0 6px; }
+  .operand-box .ph { color: #c9b49a; font-size: 0.95rem; font-weight: 800; }
+  .cursor { display: inline-block; width: 2px; height: 1.05em; background: #f59e0b; vertical-align: middle; margin-left: 2px; animation: blink 1s steps(1) infinite; }
+
+  /* 鍵盤：右邊一顆高的大按鈕 = 「確定」與「我解完了」合併；「上一步」放在 0 的旁邊 */
+  .keypad { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.4fr); grid-auto-rows: 42px; gap: 6px; }
+  .key {
+    padding: 0; border-radius: 12px; background: #fff; border: 2.5px solid #e3c8a5; box-shadow: 0 3px 0 #d6b690;
+    font-size: 1.25rem; font-weight: 900; color: var(--ink);
+  }
+  .key:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #d6b690; }
+  .key:disabled { opacity: 0.4; }
+  .key.fn, .key.ok, .key.undo {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; font-size: 1.15rem;
+  }
+  .key.fn { background: #fef3c7; border-color: #f59e0b; box-shadow: 0 3px 0 #d99324; }
+  .key.fn small, .key.undo small { font-size: 0.66rem; font-weight: 800; color: #92400e; }
+  .key.undo { background: #fff5e6; border-color: var(--border); box-shadow: 0 3px 0 var(--shadow); }
+  .key.ok {
+    grid-column: 6; grid-row: 1 / span 3; font-size: 1.9rem; gap: 4px;
+    background: linear-gradient(180deg, #38bdf8, #0284c7); border-color: #075985; box-shadow: 0 3px 0 #075985; color: #fff;
+  }
+  .key.ok small { font-size: 0.88rem; font-weight: 900; color: #fff; white-space: nowrap; }
+  .key.ok.done-mode { background: linear-gradient(180deg, #fde047, #f59e0b); border-color: #9a5506; box-shadow: 0 3px 0 #9a5506; color: #3a2318; }
+  .key.ok.done-mode small { color: #3a2318; }
+  .key.ok.ready { animation: readyPulse 1.1s ease-in-out infinite; }
+
+  .btn { height: 50px; border-radius: 14px; font-size: 1rem; font-weight: 900; border: 2.5px solid transparent; padding: 0 10px; }
+  .btn:active:not(:disabled) { transform: translateY(2px); }
+  .btn:disabled { opacity: 0.45; }
+  .btn-soft { background: #fff5e6; color: var(--ink); border-color: var(--border); box-shadow: 0 3px 0 var(--shadow); }
+  .btn-green { background: linear-gradient(180deg, #4ade80, #16a34a); color: #fff; border-color: #15803d; box-shadow: 0 4px 0 #15803d; }
+  .btn-gold { background: linear-gradient(180deg, #fde047, #f59e0b); color: #3a2318; border-color: #9a5506; box-shadow: 0 4px 0 #9a5506; }
+  .btn-boss { background: linear-gradient(180deg, #8b5cf6, #5b21b6); color: #fff; border-color: #3b0764; box-shadow: 0 4px 0 #3b0764; }
+
+  /* ===== 視窗 ===== */
+  .modal-bg { position: fixed; inset: 0; background: rgba(30, 20, 15, 0.55); display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 50; }
+  .modal {
+    position: relative; overflow: hidden auto; width: 100%; max-width: 480px; max-height: 92vh;
+    background: #fff; border: 3px solid var(--border); border-radius: 20px; box-shadow: 0 6px 0 var(--shadow);
+    padding: 14px 16px; text-align: center; animation: popIn 0.25s ease;
+  }
+  .modal h2 { margin: 2px 0 6px; font-size: 1.32rem; }
+  .modal p { margin: 4px 0; }
+  .win-mascot { width: 78px; height: 78px; margin: 0 auto -4px; }
+  .win-mascot svg, .lvup-hero svg, .help-mascot svg, .duo svg { width: 100%; height: 100%; overflow: visible; }
+  .result-eq { font-size: 1.7rem; font-weight: 900; margin: 2px 0 4px; }
+  .big-stars { font-size: 2.2rem; letter-spacing: 6px; margin-bottom: 2px; }
+  .big-stars span { display: inline-block; animation: starPop 0.5s ease backwards; }
+  .big-stars span:nth-child(2) { animation-delay: 0.15s; }
+  .big-stars span:nth-child(3) { animation-delay: 0.3s; }
+  .sum { font-size: 0.92rem; font-weight: 800; color: var(--muted); margin-bottom: 8px; }
+  .next-lv { font-size: 0.88rem; font-weight: 900; color: #065f46; background: #ecfdf5; border: 2px dashed #6ee7b7; border-radius: 12px; padding: 5px 10px; margin-bottom: 8px; }
+  .next-lv.boss { color: #5b21b6; background: #f5f3ff; border-color: #c4b5fd; }
+  .path-box { text-align: left; background: #f8fafc; border: 2px solid #e2e8f0; border-radius: 12px; padding: 7px 10px; margin-bottom: 8px; font-size: 0.92rem; }
+  .path-box.best { background: #f0fdf4; border-color: #bbf7d0; }
+  .path-box h3 { margin: 0 0 3px; font-size: 0.86rem; }
+  .path-box ol { margin: 0; padding-left: 1.5em; }
+  .path-box li { margin: 3px 0; }
+  .path-box .note { font-size: 0.86rem; color: #166534; font-weight: 800; }
+  .modal-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 4px; }
+  .modal-actions .btn { height: 46px; padding: 0 18px; }
+  .help-mascot { width: 96px; height: 96px; margin: 0 auto; }
+  .help-list { text-align: left; margin: 6px 0 8px; padding-left: 1.4em; font-size: 0.95rem; font-weight: 700; line-height: 1.6; }
+  .help-note { background: #fff7ed; border: 2px solid #fdba74; border-radius: 12px; padding: 6px 10px; font-size: 0.86rem; font-weight: 800; color: #9a3412; text-align: left; margin-bottom: 8px; }
+  .rule-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; text-align: left; margin: 6px 0 8px; }
+  .rule-table th, .rule-table td { border: 1.5px solid #e2e8f0; padding: 4px 7px; }
+  .rule-table th { background: #f1f5f9; }
+  .rule-table td.do { color: #dc2626; font-weight: 900; }
+  .stage-title { display: flex; justify-content: space-between; gap: 6px; text-align: left; font-size: 0.82rem; font-weight: 900; color: var(--muted); margin: 8px 0 3px; }
+  .stage-title .badge { font-size: 0.74rem; color: #065f46; }
+  .stage-title .badge.locked { color: #a8a29e; }
+  .stage-title .badge.boss { color: #6d28d9; }
+  .level-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .lv-cell { border-radius: 12px; border: 2px solid var(--border); background: #fffaf2; padding: 5px 2px; font-weight: 900; color: var(--ink); }
+  .lv-cell .n { display: block; font-size: 1rem; }
+  .lv-cell .s { font-size: 0.62rem; letter-spacing: 1px; }
+  .lv-cell.cur { border-color: #f59e0b; background: #fef3c7; }
+  .lv-cell.boss { border-color: #c4b5fd; background: #f5f3ff; }
+  .lv-cell:disabled { opacity: 0.45; }
+
+  .lvup-stage { position: relative; width: 190px; height: 170px; margin: 0 auto 2px; display: flex; align-items: center; justify-content: center; }
+  .sunburst {
+    position: absolute; inset: 0; border-radius: 50%;
+    background: repeating-conic-gradient(#fde68a 0deg 12deg, #fffbeb 12deg 24deg);
+    animation: spin 10s linear infinite;
+  }
+  .sunburst.dark { background: repeating-conic-gradient(#4c1d95 0deg 12deg, #7c3aed 12deg 24deg); }
+  .lvup-hero { position: relative; width: 150px; height: 150px; animation: heroIn 0.8s cubic-bezier(0.2, 1.6, 0.4, 1); }
+  .lvup-title { font-size: 1.45rem; font-weight: 900; color: #b45309; margin: 2px 0; }
+  .lvup-title.boss { color: #6d28d9; }
+  .duo { display: flex; justify-content: center; align-items: flex-end; gap: 6px; margin: 2px 0 4px; }
+  .duo .d1 { width: 120px; height: 120px; }
+  .duo .d2 { width: 84px; height: 84px; opacity: 0.85; transform: rotate(18deg); }
+  .confetti { position: absolute; top: -10px; width: 8px; height: 8px; border-radius: 2px; animation: fall 1.7s linear forwards; pointer-events: none; }
+
+  @keyframes chalkIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+  @keyframes blink { 50% { opacity: 0; } }
+  @keyframes popIn { from { transform: scale(0.95); } to { transform: none; } }
+  @keyframes starPop { 0% { transform: scale(0.4) rotate(-40deg); } 70% { transform: scale(1.3) rotate(10deg); } 100% { transform: scale(1); } }
+  @keyframes fall { to { transform: translateY(460px) rotate(540deg); opacity: 0; } }
+  @keyframes shake { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  @keyframes balWobble { 0% { transform: rotate(0deg); } 25% { transform: rotate(-14deg); } 55% { transform: rotate(9deg); } 80% { transform: rotate(-4deg); } 100% { transform: rotate(0deg); } }
+  @keyframes hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-6px); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes heroIn { 0% { transform: scale(0.4) rotate(-15deg); } 100% { transform: none; } }
+  @keyframes chipPop { 0% { transform: scale(1); } 40% { transform: scale(1.25); background: #fef08a; } 100% { transform: scale(1); } }
+  @keyframes readyPulse { 0%, 100% { box-shadow: 0 3px 0 #075985, 0 0 0 0 rgba(56, 189, 248, 0.6); } 50% { box-shadow: 0 3px 0 #075985, 0 0 0 6px rgba(56, 189, 248, 0); } }
+  @keyframes shotFly { 0% { left: 20%; transform: scale(0.6) rotate(0deg); } 100% { left: 74%; transform: scale(1.3) rotate(240deg); } }
+  @keyframes floatUp { 0% { transform: translateY(6px) scale(0.85); } 20% { transform: translateY(0) scale(1.15); } 100% { transform: translateY(-26px); opacity: 0; } }
+  @keyframes heroAtk { 0%, 100% { transform: none; } 40% { transform: translateX(26px) rotate(8deg); } }
+  @keyframes heroHurt { 0%, 100% { transform: none; } 30% { transform: translateX(-8px) rotate(-8deg); } 60% { transform: translateX(5px); } }
+  @keyframes bossHit { 0%, 100% { transform: none; filter: none; } 25% { transform: translateX(10px) rotate(8deg); filter: brightness(1.8); } 60% { transform: translateX(-6px) rotate(-4deg); } }
+  @keyframes bossLaugh { 0%, 100% { transform: none; } 30% { transform: translateY(-8px) scale(1.06); } 60% { transform: translateY(0) scale(0.98); } }
+  @keyframes bossLunge { 0%, 100% { transform: none; } 45% { transform: translateX(-34px) scale(1.08); } }
+  @keyframes bossKO { 0% { transform: none; } 30% { transform: translateY(-10px) rotate(-10deg) scale(1.1); } 100% { transform: translateY(18px) rotate(25deg) scale(0.7); opacity: 0.3; } }
+
+  @media (max-width: 520px) {
+    /* 上方列變兩排：標題＋按鈕一排、狀態標籤一排 */
+    .topbar { padding: 4px 8px; row-gap: 4px; }
+    .brand { font-size: 0.9rem; }
+    .top-mid { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; gap: 4px; }
+    .chip { font-size: 0.68rem; padding: 1px 7px; }
+    .icon-btn { height: 28px; min-width: 28px; padding: 0 6px; font-size: 0.74rem; }
+    .brand small, .brand .b2, .goal { display: none; }
+    .line.current { font-size: 1.5rem; }
+    .op-row { grid-template-columns: repeat(4, 1fr); }
+    .op-row .lead { grid-column: 1 / -1; font-size: 0.76rem; margin-bottom: -2px; }
+    .op-row .lead br { display: none; }
+    .op-btn { height: 42px; }
+    .keypad { grid-auto-rows: 40px; gap: 5px; }
+    .key.ok { font-size: 1.6rem; }
+    .key.ok small { font-size: 0.76rem; }
+    .mascot { width: 40px; height: 40px; }
+    .feedback .msg { font-size: 0.86rem; line-height: 1.35; }
+    .operand-row .guide { display: none; }
+    .battle { height: 94px; padding: 3px 12px 2px; }
+    .f-sprite { width: 56px; height: 56px; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="topbar">
+    <div class="brand">⚖️ 等量公理<span class="b2">操作台</span><small>國一上數學 3-2 特訓・試玩版</small></div>
+    <div class="top-mid">
+      <span class="chip title" id="chip-title">🌱 Lv.1 天平見習生</span>
+      <span class="chip level" id="chip-level">第 1 / 20 題</span>
+      <span class="chip stars" id="chip-stars">⭐ 0 / 75</span>
+    </div>
+    <div class="tools">
+      <!-- 放在 GitHub 網站（第 3 章闖關大廳）時才會出現 -->
+      <a class="icon-btn" id="btn-home" href="../index.html" aria-label="回第 3 章闖關大廳" title="回第 3 章闖關大廳" hidden>🏠</a>
+      <button type="button" class="icon-btn" id="btn-rules">📒 口訣</button>
+      <button type="button" class="icon-btn" id="btn-levels">🗂️ 選題</button>
+      <button type="button" class="icon-btn" id="btn-help" aria-label="玩法說明">❓</button>
+      <button type="button" class="icon-btn" id="btn-sound" aria-label="切換音效">🔊</button>
+    </div>
+  </header>
+
+  <section class="battle" id="battle" hidden>
+    <div class="fighter"><div class="f-sprite" id="b-hero"></div><span class="f-name">平平</span></div>
+    <div class="battle-mid">VS</div>
+    <div class="fighter">
+      <div class="boss-hp"><div class="boss-hp-fill" id="boss-hp-fill"></div><span id="boss-hp-txt">100 / 100</span></div>
+      <div class="f-sprite" id="b-boss"></div><span class="f-name">失衡魔王</span>
+    </div>
+    <div class="battle-fx" id="battle-fx"></div>
+  </section>
+
+  <section class="board-frame">
+    <div class="board" id="board">
+      <div class="board-head">
+        <span class="stage-name" id="stage-name"></span>
+        <span class="board-btns">
+          <button type="button" class="chalk-btn" id="btn-hint">💡 提示</button>
+          <button type="button" class="chalk-btn" id="btn-reset">↺ 重來</button>
+        </span>
+      </div>
+      <div class="sheet" id="sheet"></div>
+      <div class="goal">目標：讓 <i class="var">x</i> 單獨留在一邊，變成「<i class="var">x</i> ＝ 數字」</div>
+    </div>
+  </section>
+
+  <div class="feedback" id="feedback"><div class="mascot" id="mascot"></div><div class="msg" id="fb-msg"></div></div>
+
+  <section class="panel">
+    <div class="op-row" id="op-row">
+      <span class="lead">① 選<br>運算</span>
+      <button type="button" class="op-btn op-add" data-op="+"><span class="sym">＋</span><small>加</small></button>
+      <button type="button" class="op-btn op-sub" data-op="-"><span class="sym">−</span><small>減</small></button>
+      <button type="button" class="op-btn op-mul" data-op="*"><span class="sym">×</span><small>乘</small></button>
+      <button type="button" class="op-btn op-div" data-op="/"><span class="sym">÷</span><small>除以</small></button>
+    </div>
+    <div class="operand-row" id="operand-row">
+      <span class="pre">兩邊同</span><span class="opword" id="opword">？</span><span class="operand-box" id="operand-box"></span><span class="guide" id="guide"></span>
+    </div>
+    <div class="keypad" id="keypad">
+      <button type="button" class="key" data-key="7">7</button>
+      <button type="button" class="key" data-key="8">8</button>
+      <button type="button" class="key" data-key="9">9</button>
+      <button type="button" class="key fn" data-key="/" aria-label="分數線"><span>／</span><small>分數</small></button>
+      <button type="button" class="key fn" data-key="⌫" aria-label="刪除"><span>⌫</span><small>刪除</small></button>
+      <button type="button" class="key" data-key="4">4</button>
+      <button type="button" class="key" data-key="5">5</button>
+      <button type="button" class="key" data-key="6">6</button>
+      <button type="button" class="key fn" data-key="±" aria-label="正負號"><span>±</span><small>負號</small></button>
+      <button type="button" class="key fn" data-key="C" aria-label="清除"><span>C</span><small>清除</small></button>
+      <button type="button" class="key" data-key="1">1</button>
+      <button type="button" class="key" data-key="2">2</button>
+      <button type="button" class="key" data-key="3">3</button>
+      <button type="button" class="key" data-key="0">0</button>
+      <button type="button" class="key undo" id="btn-undo" aria-label="上一步"><span>↶</span><small>上一步</small></button>
+      <!-- 合併鍵：有選運算或有輸入數字 →「✔ 確定」；什麼都沒選 →「✅ 我解完了」 -->
+      <button type="button" class="key ok done-mode" id="btn-ok" aria-label="我解完了"><span id="ok-ico">✅</span><small id="ok-txt">我解完了</small></button>
+    </div>
+  </section>
+</main>
+
+<div class="modal-bg" id="modal-bg" hidden><div class="modal" id="modal"></div></div>
+
+<script>
+(() => {
+  /* =========================================================
+     1. 分數與一次式引擎
+     ========================================================= */
+  function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { [a, b] = [b, a % b]; } return a || 1; }
+  class Q {
+    constructor(n, d = 1) {
+      if (d < 0) { n = -n; d = -d; }
+      const g = gcd(n, d);
+      this.n = n / g || 0;
+      this.d = this.n === 0 ? 1 : d / g;
+    }
+    add(o) { return new Q(this.n * o.d + o.n * this.d, this.d * o.d); }
+    mul(o) { return new Q(this.n * o.n, this.d * o.d); }
+    div(o) { return new Q(this.n * o.d, this.d * o.n); }
+    neg() { return new Q(-this.n, this.d); }
+    inv() { return new Q(this.d, this.n); }
+    isZero() { return this.n === 0; }
+    isOne() { return this.n === 1 && this.d === 1; }
+    eq(o) { return this.n === o.n && this.d === o.d; }
+  }
+  const q = (n, d = 1) => new Q(n, d);
+  const Q0 = q(0);
+  const C = (n, d = 1) => ({ k: 'c', v: q(n, d) });   // 常數項
+  const XT = (n, d = 1) => ({ k: 'x', v: q(n, d) });  // x 項
+
+  // 合併同類項（保留第一次出現的位置），刪掉 0
+  function simplify(terms) {
+    const out = [];
+    terms.forEach(t => {
+      const f = out.find(o => o.k === t.k);
+      if (f) f.v = f.v.add(t.v); else out.push({ k: t.k, v: t.v });
+    });
+    return out.filter(t => !t.v.isZero());
+  }
+  function applyOp(e, op, t) {
+    const side = terms => {
+      if (op === '+') return simplify([...terms, { k: t.k, v: t.v }]);
+      if (op === '-') return simplify([...terms, { k: t.k, v: t.v.neg() }]);
+      if (op === '*') return simplify(terms.map(s => ({ k: s.k, v: s.v.mul(t.v) })));
+      return simplify(terms.map(s => ({ k: s.k, v: s.v.div(t.v) })));
+    };
+    return { L: side(e.L), R: side(e.R) };
+  }
+  function sumK(terms, k) { return terms.filter(t => t.k === k).reduce((s, t) => s.add(t.v), Q0); }
+  function analyze(e) {
+    const aL = sumK(e.L, 'x'), bL = sumK(e.L, 'c'), aR = sumK(e.R, 'x'), bR = sumK(e.R, 'c');
+    const xSide = !aL.isZero() ? 'L' : !aR.isZero() ? 'R' : null;
+    const xs = xSide === 'R' ? { a: aR, b: bR } : { a: aL, b: bL };
+    const other = xSide === 'R' ? { a: aL, b: bL } : { a: aR, b: bR };
+    const solved = !!xSide && xs.b.isZero() && xs.a.isOne();
+    return { xSide, xs, other, solved, value: solved ? other.b : null };
+  }
+
+  /* =========================================================
+     2. 顯示（分數、x 項、方程式）
+     ========================================================= */
+  const X = '<i class="var">x</i>';
+  const frac = (a, b) => `<span class="frac"><span class="num">${a}</span><span class="den">${b}</span></span>`;
+  const qAbsHTML = v => (v.d === 1 ? `${Math.abs(v.n)}` : frac(Math.abs(v.n), v.d));
+  const qHTML = v => (v.n < 0 ? '−' : '') + qAbsHTML(v);
+  const qParen = v => (v.n < 0 ? `(${qHTML(v)})` : qHTML(v));
+  function xAbsHTML(c) {
+    const a = Math.abs(c.n);
+    if (a === 1 && c.d === 1) return X;
+    if (c.d === 1) return `${a}${X}`;
+    if (a === 1) return frac(X, c.d);
+    return `${frac(a, c.d)}${X}`;
+  }
+  const termAbsHTML = t => (t.k === 'x' ? xAbsHTML(t.v) : qAbsHTML(t.v));
+  const termHTML = t => (t.v.n < 0 ? '−' : '') + termAbsHTML(t);
+  function sideHTML(terms) {
+    if (!terms.length) return '0';
+    return terms.map((t, i) => (i === 0 ? termHTML(t) : ` ${t.v.n < 0 ? '−' : '+'} ${termAbsHTML(t)}`)).join('');
+  }
+  const eqHTML = e => `${sideHTML(e.L)} ＝ ${sideHTML(e.R)}`;
+  const operandHTML = (t, paren) => (paren && t.v.n < 0 ? `(${termHTML(t)})` : termHTML(t));
+  const OPW = { '+': '加', '-': '減', '*': '乘', '/': '除以' };
+  const OPS = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+  const stepTitle = (op, t) => `兩邊同${OPW[op]} ${operandHTML(t, false)}`;
+  function rawSideHTML(terms, op, t) {
+    const base = sideHTML(terms);
+    if (op === '/' && t.v.d === 1) {
+      // 除以整數 → 寫成分數，除數放分母
+      return `<span class="frac hl-frac"><span class="num">${base}</span><span class="den"><span class="hl">${termHTML(t)}</span></span></span>`;
+    }
+    const tail = `<span class="hl">${OPS[op]} ${operandHTML(t, true)}</span>`;
+    if (op === '+' || op === '-') return `${base} ${tail}`;
+    return `${terms.length > 1 ? `(${base})` : base} ${tail}`;
+  }
+  function coefExplain(a) {
+    const xt = (a.n < 0 ? '−' : '') + xAbsHTML(a);
+    if (Math.abs(a.n) === 1 && a.d !== 1) return `${xt} 就是 ${X} ÷ ${a.n < 0 ? `(−${a.d})` : a.d}`;
+    return `${xt} 就是 ${qParen(a)} × ${X}`;
+  }
+  const CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+  const circ = i => CIRCLED[i] || `(${i + 1})`;
+
+  /* =========================================================
+     3. 天平精靈「平平」與失衡魔王
+     ========================================================= */
+  const MASCOT = [
+    { title: '天平見習生', icon: '🌱', item: '', learned: '' },
+    { title: '加減乘除小判官', icon: '⚖️', item: '領結＋小木槌', learned: '看出 x 被「加、減、乘、除」哪一種，就做相反的事！' },
+    { title: '負號偵探', icon: '🔍', item: '偵探帽＋放大鏡', learned: '看清楚負號跟著誰；消完常數還剩 −x，就還沒解完！' },
+    { title: '倒數魔法師', icon: '🪄', item: '魔法帽＋倒數魔杖', learned: '係數是分數，就乘它的倒數，負號要跟著走！' },
+    { title: '等量公理大師', icon: '👑', item: '皇冠＋披風＋黃金天平', learned: '先消加減、再消係數，兩步驟的方程式也難不倒你！' }
+  ];
+  function mascotSVG(lv = 0, mood = 'normal', wobble = false) {
+    const K = '#3b2a24';
+    const balC = lv >= 4 ? '#f59e0b' : '#b45309';
+    const aura = lv >= 4 ? '<circle cx="60" cy="68" r="50" fill="#fef08a" opacity="0.55"/>' : '';
+    const cape = lv >= 4 ? `<path d="M32 58 Q16 92 25 110 L95 110 Q104 92 88 58 Z" fill="#dc2626" stroke="${K}" stroke-width="2.6" stroke-linejoin="round"/>` : '';
+    const feet = `<ellipse cx="47" cy="106" rx="9" ry="5" fill="#6ee7b7" stroke="${K}" stroke-width="2.4"/><ellipse cx="73" cy="106" rx="9" ry="5" fill="#6ee7b7" stroke="${K}" stroke-width="2.4"/>`;
+    const body = `<path d="M60 30 C86 30 96 50 96 72 C96 94 80 106 60 106 C40 106 24 94 24 72 C24 50 34 30 60 30 Z" fill="#a7f3d0" stroke="${K}" stroke-width="3"/><ellipse cx="60" cy="90" rx="18" ry="11" fill="#d1fae5"/>`;
+    const bow = lv >= 1 ? `<path d="M60 86 L49 80 L49 92 Z M60 86 L71 80 L71 92 Z" fill="#ef4444" stroke="${K}" stroke-width="1.8" stroke-linejoin="round"/><circle cx="60" cy="86" r="3" fill="#b91c1c" stroke="${K}" stroke-width="1.4"/>` : '';
+    const blush = '<ellipse cx="39" cy="71" rx="5.5" ry="3.2" fill="#fb7185" opacity="0.55"/><ellipse cx="81" cy="71" rx="5.5" ry="3.2" fill="#fb7185" opacity="0.55"/>';
+    const happyEyes = `<path d="M43 63 Q48 57 53 63 M67 63 Q72 57 77 63" fill="none" stroke="${K}" stroke-width="3" stroke-linecap="round"/>`;
+    const faces = {
+      normal: `<circle cx="48" cy="62" r="4.6" fill="${K}"/><circle cx="72" cy="62" r="4.6" fill="${K}"/><circle cx="46.6" cy="60.4" r="1.7" fill="#fff"/><circle cx="70.6" cy="60.4" r="1.7" fill="#fff"/><path d="M54 71 Q60 76 66 71" fill="none" stroke="${K}" stroke-width="2.6" stroke-linecap="round"/>`,
+      happy: `${happyEyes}<path d="M53 70 Q60 79 67 70 Z" fill="#f43f5e" stroke="${K}" stroke-width="2.2" stroke-linejoin="round"/>`,
+      cheer: `${happyEyes}<path d="M51 69 Q60 82 69 69 Z" fill="#f43f5e" stroke="${K}" stroke-width="2.2" stroke-linejoin="round"/>`,
+      worried: `<path d="M42 57 L52 53 M78 57 L68 53" stroke="${K}" stroke-width="2.4" stroke-linecap="round"/><circle cx="48" cy="63" r="4.2" fill="${K}"/><circle cx="72" cy="63" r="4.2" fill="${K}"/><path d="M53 73 q3.5 -3 7 0 q3.5 3 7 0" fill="none" stroke="${K}" stroke-width="2.4" stroke-linecap="round"/><path d="M89 45 Q85 52 89 55 Q93 52 89 45 Z" fill="#7dd3fc" stroke="${K}" stroke-width="1.4"/>`,
+      shocked: `<circle cx="48" cy="62" r="6.5" fill="#fff" stroke="${K}" stroke-width="2.2"/><circle cx="72" cy="62" r="6.5" fill="#fff" stroke="${K}" stroke-width="2.2"/><circle cx="48" cy="62" r="2.6" fill="${K}"/><circle cx="72" cy="62" r="2.6" fill="${K}"/><ellipse cx="60" cy="76" rx="4" ry="5" fill="${K}"/><text x="94" y="44" font-size="18" font-weight="900" fill="#ef4444">!</text>`
+    };
+    const sprout = `<path d="M60 31 Q58 23 60 16" stroke="#16a34a" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M60 21 Q50 13 45 21 Q54 26 60 21 Z M60 19 Q70 10 76 18 Q66 24 60 19 Z" fill="#4ade80" stroke="${K}" stroke-width="1.8"/>`;
+    const hats = [
+      sprout,
+      sprout,
+      `<path d="M33 42 Q34 17 60 15 Q86 17 87 42 Q60 34 33 42 Z" fill="#b7791f" stroke="${K}" stroke-width="2.6" stroke-linejoin="round"/><path d="M45 21 L48 39 M56 16 L57 36 M65 16 L64 36 M75 21 L72 39 M36 31 Q60 23 84 31" stroke="#7c4a12" stroke-width="1.4" fill="none"/><path d="M38 40 Q60 50 82 40 Q60 45 38 40 Z" fill="#a16207" stroke="${K}" stroke-width="2"/><circle cx="60" cy="15" r="3" fill="#7c4a12"/>`,
+      `<path d="M40 37 Q52 22 57 1 Q64 5 70 12 L82 37 Z" fill="#7c3aed" stroke="${K}" stroke-width="2.6" stroke-linejoin="round"/><ellipse cx="60" cy="38" rx="30" ry="6.5" fill="#6d28d9" stroke="${K}" stroke-width="2.6"/><path d="M43 33 Q60 38 79 33" stroke="#fbbf24" stroke-width="3" fill="none"/><text x="53" y="28" font-size="9" fill="#fde047">★</text><text x="64" y="19" font-size="7" fill="#fde047">✦</text>`,
+      `<path d="M38 38 L40 16 L50 27 L60 10 L70 27 L80 16 L82 38 Z" fill="#fbbf24" stroke="${K}" stroke-width="2.6" stroke-linejoin="round"/><circle cx="60" cy="31" r="3.4" fill="#ef4444" stroke="${K}" stroke-width="1.3"/><circle cx="47" cy="33" r="2.4" fill="#3b82f6"/><circle cx="73" cy="33" r="2.4" fill="#22c55e"/>`
+    ];
+    const balance = `<path d="M27 80 L20 46" stroke="${balC}" stroke-width="3.2" stroke-linecap="round"/>
+      <g class="bal${wobble ? ' wobble' : ''}">
+        <path d="M8 44 H32" stroke="${balC}" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M8 44 L3 54 M8 44 L13 54 M32 44 L27 54 M32 44 L37 54" stroke="${K}" stroke-width="1.3"/>
+        <path d="M2 54 Q8 61 14 54 Z M26 54 Q32 61 38 54 Z" fill="${lv >= 4 ? '#fde047' : '#fcd34d'}" stroke="${K}" stroke-width="1.8" stroke-linejoin="round"/>
+        <circle cx="20" cy="44" r="3" fill="${lv >= 4 ? '#fde047' : '#f59e0b'}" stroke="${K}" stroke-width="1.4"/>
+      </g>`;
+    const items = [
+      '',
+      `<path d="M93 80 L104 64" stroke="#92400e" stroke-width="3.6" stroke-linecap="round"/><rect x="96" y="54" width="18" height="9" rx="2.5" transform="rotate(-35 105 58.5)" fill="#b45309" stroke="${K}" stroke-width="2"/>`,
+      `<path d="M93 80 L101 70" stroke="#78350f" stroke-width="4" stroke-linecap="round"/><circle cx="106" cy="62" r="8.5" fill="rgba(186,230,253,0.75)" stroke="${K}" stroke-width="2.6"/><path d="M102 58 Q104 56 107 56" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+      `<path d="M93 82 L108 57" stroke="#4c1d95" stroke-width="3.4" stroke-linecap="round"/><path d="M110 46 L112.5 51.5 L118.5 52 L114 56 L115.5 62 L110 59 L104.5 62 L106 56 L101.5 52 L107.5 51.5 Z" fill="#fde047" stroke="${K}" stroke-width="1.5" stroke-linejoin="round"/>`,
+      `<path d="M93 82 L108 57" stroke="#f59e0b" stroke-width="3.6" stroke-linecap="round"/><path d="M110 44 L113 50.5 L120 51 L114.8 55.6 L116.4 62.5 L110 59 L103.6 62.5 L105.2 55.6 L100 51 L107 50.5 Z" fill="#fde047" stroke="${K}" stroke-width="1.5" stroke-linejoin="round"/>`
+    ];
+    const handL = `<ellipse cx="27" cy="80" rx="7" ry="6" fill="#a7f3d0" stroke="${K}" stroke-width="2.4"/>`;
+    const handR = mood === 'cheer' && !items[lv]
+      ? `<ellipse cx="95" cy="58" rx="6" ry="8" fill="#a7f3d0" stroke="${K}" stroke-width="2.4"/>`
+      : `<ellipse cx="93" cy="80" rx="7" ry="6" fill="#a7f3d0" stroke="${K}" stroke-width="2.4"/>`;
+    const sparks = (mood === 'cheer' || lv >= 4) ? '<text x="6" y="20" font-size="14" fill="#f59e0b">✦</text><text x="100" y="28" font-size="12" fill="#f59e0b">✦</text>' : '';
+    return `<svg viewBox="0 0 120 120" aria-hidden="true">${aura}${cape}${feet}${body}${bow}${faces[mood] || faces.normal}${blush}${hats[lv]}${balance}${handL}${items[lv]}${handR}${sparks}</svg>`;
+  }
+
+  // 失衡魔王：拿著一把歪掉的天平
+  function bossSVG(mood = 'normal') {
+    const K = '#1f1235';
+    const cape = `<path d="M30 56 Q14 92 22 112 L98 112 Q106 92 90 56 Z" fill="#7f1d1d" stroke="${K}" stroke-width="2.6" stroke-linejoin="round"/>`;
+    const horns = `<path d="M38 38 Q25 22 30 7 Q41 19 49 30 Z M82 38 Q95 22 90 7 Q79 19 71 30 Z" fill="#fde68a" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>`;
+    const feet = `<ellipse cx="46" cy="108" rx="10" ry="5" fill="#4c1d95" stroke="${K}" stroke-width="2.4"/><ellipse cx="74" cy="108" rx="10" ry="5" fill="#4c1d95" stroke="${K}" stroke-width="2.4"/>`;
+    const body = `<path d="M60 26 C88 26 98 48 98 72 C98 96 82 108 60 108 C38 108 22 96 22 72 C22 48 32 26 60 26 Z" fill="#6d28d9" stroke="${K}" stroke-width="3"/><ellipse cx="60" cy="91" rx="20" ry="12" fill="#8b5cf6"/>`;
+    const fangs = `<path d="M52 80 L54 86 L56.5 80.5 Z M64 80.5 L66.5 86 L68 80 Z" fill="#fff" stroke="${K}" stroke-width="1"/>`;
+    const faces = {
+      normal: `<path d="M40 52 L54 58 M80 52 L66 58" stroke="${K}" stroke-width="3" stroke-linecap="round"/><ellipse cx="48" cy="64" rx="6" ry="5" fill="#fde047" stroke="${K}" stroke-width="2"/><ellipse cx="72" cy="64" rx="6" ry="5" fill="#fde047" stroke="${K}" stroke-width="2"/><circle cx="49" cy="64.5" r="2.6" fill="#dc2626"/><circle cx="71" cy="64.5" r="2.6" fill="#dc2626"/><path d="M47 78 Q60 86 73 76" fill="none" stroke="${K}" stroke-width="2.6" stroke-linecap="round"/>${fangs}`,
+      laugh: `<path d="M40 54 L54 58 M80 54 L66 58" stroke="${K}" stroke-width="3" stroke-linecap="round"/><path d="M42 65 Q48 59 54 65 M66 65 Q72 59 78 65" fill="none" stroke="${K}" stroke-width="3" stroke-linecap="round"/><path d="M45 73 Q60 95 75 73 Z" fill="#7f1d1d" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/><path d="M50 74 L52.5 80 L55 74.5 Z M65 74.5 L67.5 80 L70 74 Z" fill="#fff"/>`,
+      hit: `<path d="M43 59 L53 69 M53 59 L43 69 M67 59 L77 69 M77 59 L67 69" stroke="${K}" stroke-width="3" stroke-linecap="round"/><path d="M49 81 q5.5 -4 11 0 q5.5 4 11 0" fill="none" stroke="${K}" stroke-width="2.6" stroke-linecap="round"/><path d="M90 44 Q86 51 90 54 Q94 51 90 44 Z" fill="#7dd3fc" stroke="${K}" stroke-width="1.4"/>`,
+      defeated: `<g stroke="${K}" stroke-width="2.4" fill="none" stroke-linecap="round"><path d="M48 64 m-6,0 a6,6 0 1,1 12,0 a4,4 0 1,1 -8,0 a2,2 0 1,1 4,0"/><path d="M72 64 m-6,0 a6,6 0 1,1 12,0 a4,4 0 1,1 -8,0 a2,2 0 1,1 4,0"/></g><path d="M51 82 Q60 76 69 82" fill="none" stroke="${K}" stroke-width="2.6" stroke-linecap="round"/><path d="M40 70 Q38 78 41 82" stroke="#7dd3fc" stroke-width="3" fill="none" stroke-linecap="round"/>`
+    };
+    const bal = `<path d="M26 84 L18 50" stroke="#a16207" stroke-width="3.2" stroke-linecap="round"/>
+      <g transform="rotate(-24 18 48)"><path d="M4 48 H32" stroke="#a16207" stroke-width="3.2" stroke-linecap="round"/><path d="M4 48 L0 58 M4 48 L8 58 M32 48 L28 58 M32 48 L36 58" stroke="${K}" stroke-width="1.3"/><path d="M-1 58 Q4 64 9 58 Z M27 58 Q32 64 37 58 Z" fill="#94a3b8" stroke="${K}" stroke-width="1.8" stroke-linejoin="round"/></g>
+      <circle cx="18" cy="48" r="3" fill="#ef4444" stroke="${K}" stroke-width="1.4"/>`;
+    const hands = `<ellipse cx="26" cy="84" rx="7" ry="6" fill="#6d28d9" stroke="${K}" stroke-width="2.4"/><ellipse cx="94" cy="84" rx="7" ry="6" fill="#6d28d9" stroke="${K}" stroke-width="2.4"/>`;
+    return `<svg viewBox="-4 0 124 120" aria-hidden="true">${cape}${horns}${feet}${body}${faces[mood] || faces.normal}${bal}${hands}</svg>`;
+  }
+
+  /* =========================================================
+     4. 關卡（best ＝ 最少步數的解法）
+     ========================================================= */
+  const STAGES = [
+    { name: '第一段：x 被做了什麼？', rule: 'x 被做了什麼，就做相反的事：加 ↔ 減、乘 ↔ 除。' },
+    { name: '第二段：負號藏在哪裡？', rule: '看清楚每個數字前面的符號：3 − x 的 3 是「正 3」，負號是跟著 x 的！' },
+    { name: '第三段：分數係數乘倒數', rule: '係數是分數 → 兩邊同乘它的倒數，負號要跟著走。' },
+    { name: '第四段：兩步驟方程式', rule: '先消加減，再消係數！' },
+    { name: '最終段：大魔王戰', rule: '失衡魔王把天平弄歪了！每做對一步都會打中魔王，解開 5 回合就能打倒它！', boss: true }
+  ];
+  const LEVEL_STAGES = 4;   // 前 4 段讓平平升級；第 5 段是大魔王
+  const LEVELS = [
+    { s: 0, L: [XT(1), C(3)], R: [C(5)], best: [['-', C(3)]], hint: 'x 和 3 之間是「＋」，加的相反是什麼？' },
+    { s: 0, L: [XT(3)], R: [C(5)], best: [['/', C(3)]], hint: '3x 就是 3 × x，乘的相反是除！', note: '也可以兩邊同乘 1/3，結果一樣。除不盡就留分數 5/3。' },
+    { s: 0, L: [XT(1), C(-3)], R: [C(5)], best: [['+', C(3)]], hint: 'x 和 3 之間是「−」，減的相反是加！' },
+    { s: 0, L: [XT(1, 3)], R: [C(5)], best: [['*', C(3)]], hint: 'x/3 就是 x ÷ 3，除的相反是乘！' },
+    { s: 0, L: [C(3), XT(1)], R: [C(5)], best: [['-', C(3)]], hint: '3 寫在 x 前面，但中間是「＋」，不是相乘喔！', note: '數字寫在前面不一定是相乘，要看中間的符號。' },
+    { s: 0, L: [XT(-1)], R: [C(7)], best: [['*', C(-1)]], hint: '−x 就是 (−1) × x，要怎麼讓 −1 變成 1？', note: '也可以兩邊同除以 −1。' },
+    { s: 1, L: [C(3), XT(-1)], R: [C(8)], best: [['-', C(3)], ['*', C(-1)]], hint: '3 − x 的 3 是「正 3」。先消掉 3，再看看 x 前面還剩什麼？', note: '消掉 3 之後是 −x ＝ 5，還沒解完！−x 就是 (−1) × x，再兩邊同乘 −1 才得到 x。' },
+    { s: 1, L: [XT(-4)], R: [C(7)], best: [['/', C(-4)]], hint: '−4x 是 (−4) × x，負號也是係數的一部分！' },
+    { s: 1, L: [C(10), XT(-1)], R: [C(4)], best: [['-', C(10)], ['*', C(-1)]], hint: '先消掉「正 10」，再處理 −x。' },
+    { s: 1, L: [C(-5), XT(-1)], R: [C(2)], best: [['+', C(5)], ['*', C(-1)]], hint: '這次的 5 是「負 5」，要用加的才消得掉。' },
+    { s: 2, L: [XT(2, 3)], R: [C(12)], best: [['*', C(3, 2)]], hint: 'x 被乘了 2/3，乘上它的倒數就只剩 x！', note: '也可以除以 2/3，但除以分數容易算錯，直接乘倒數 3/2 最好算。' },
+    { s: 2, L: [XT(-2, 3)], R: [C(12)], best: [['*', C(-3, 2)]], hint: '倒數只把分子分母上下顛倒，負號要留著！', note: '−2/3 的倒數是 −3/2，負號不能丟。' },
+    { s: 2, L: [XT(3, 4)], R: [C(-6)], best: [['*', C(4, 3)]], hint: '3/4 的倒數是多少？' },
+    { s: 2, L: [XT(-1, 5)], R: [C(2)], best: [['*', C(-5)]], hint: '−x/5 就是 (−1/5) × x，它的倒數是多少？', note: '−1/5 的倒數是 −5。' },
+    { s: 3, L: [XT(2), C(3)], R: [C(11)], best: [['-', C(3)], ['/', C(2)]], hint: '先消加減，再消係數！' },
+    { s: 3, L: [C(5), XT(-2)], R: [C(11)], best: [['-', C(5)], ['/', C(-2)]], hint: '5 是正的，先消掉它；剩下 −2x 再處理。' },
+    { s: 3, L: [XT(1, 3), C(-4)], R: [C(2)], best: [['+', C(4)], ['*', C(3)]], hint: '先消掉 −4，再處理 ÷ 3。' },
+    { s: 3, L: [XT(2, 3), C(-4)], R: [C(6)], best: [['+', C(4)], ['*', C(3, 2)]], hint: '先消 −4，再乘倒數。' },
+    { s: 3, L: [XT(-2, 3), C(4)], R: [C(10)], best: [['-', C(4)], ['*', C(-3, 2)]], hint: '先消 +4，再乘 −2/3 的倒數。' },
+    { s: 3, L: [C(8)], R: [C(3), XT(-1)], best: [['-', C(3)], ['*', C(-1)]], hint: 'x 在右邊也一樣：先消 3，再處理 −x。', note: '最後得到 −5 ＝ x，也就是 x ＝ −5。' },
+    // ---- 最終段：大魔王 5 回合 ----
+    { s: 4, L: [C(7), XT(-1)], R: [C(2)], best: [['-', C(7)], ['*', C(-1)]], hint: '7 − x 的 7 是正的，先消掉；剩下 −x 別忘了處理！' },
+    { s: 4, L: [XT(-3, 4)], R: [C(9)], best: [['*', C(-4, 3)]], hint: '−3/4 的倒數是什麼？負號要跟著走。' },
+    { s: 4, L: [C(5), XT(-3)], R: [C(-7)], best: [['-', C(5)], ['/', C(-3)]], hint: '先消掉正 5，再處理 −3x。' },
+    { s: 4, L: [XT(-2, 5), C(3)], R: [C(7)], best: [['-', C(3)], ['*', C(-5, 2)]], hint: '先消 +3，再乘 −2/5 的倒數。' },
+    { s: 4, L: [C(4)], R: [C(10), XT(-2, 3)], best: [['-', C(10)], ['*', C(-3, 2)]], hint: 'x 在右邊：先消掉 10，再乘倒數。', note: '最後得到 9 ＝ x，也就是 x ＝ 9。' }
+  ];
+  const BOSS_START = LEVELS.findIndex(lv => lv.s === 4);
+  const BOSS_ROUNDS = LEVELS.length - BOSS_START;
+  const isBossLevel = i => LEVELS[i] && LEVELS[i].s === 4;
+
+  /* =========================================================
+     5. 音效
+     ========================================================= */
+  let audioCtx = null, soundOn = true;
+  function playTone(notes, type = 'triangle', vol = 0.1) {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      notes.forEach(([f, st, dur]) => {
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f, now + st);
+        g.gain.setValueAtTime(0.001, now + st);
+        g.gain.linearRampToValueAtTime(vol, now + st + 0.014);
+        g.gain.exponentialRampToValueAtTime(0.001, now + st + dur);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(now + st); osc.stop(now + st + dur + 0.02);
+      });
+    } catch (e) {}
+  }
+  const SFX = {
+    click: () => playTone([[620, 0, 0.05]], 'sine', 0.07),
+    step: () => playTone([[440, 0, 0.07], [523, 0.06, 0.1]], 'triangle', 0.09),
+    good: () => playTone([[659, 0, 0.08], [880, 0.07, 0.16]], 'sine', 0.12),
+    meh: () => playTone([[330, 0, 0.1], [294, 0.09, 0.16]], 'triangle', 0.09),
+    bad: () => playTone([[220, 0, 0.12], [196, 0.11, 0.22]], 'sawtooth', 0.07),
+    win: () => playTone([[523, 0, 0.1], [659, 0.09, 0.1], [784, 0.18, 0.12], [1047, 0.3, 0.3]], 'triangle', 0.13),
+    levelUp: () => playTone([[523, 0, 0.09], [659, 0.08, 0.09], [784, 0.16, 0.09], [1047, 0.24, 0.12], [1319, 0.36, 0.14], [1568, 0.5, 0.4]], 'triangle', 0.13),
+    hit: () => playTone([[880, 0, 0.06], [1320, 0.05, 0.1], [660, 0.12, 0.12]], 'square', 0.06),
+    laugh: () => playTone([[196, 0, 0.1], [174, 0.12, 0.1], [196, 0.24, 0.1], [147, 0.36, 0.2]], 'sawtooth', 0.06),
+    boss: () => playTone([[110, 0, 0.3], [104, 0.25, 0.3], [98, 0.5, 0.5]], 'sawtooth', 0.08)
+  };
+
+  /* =========================================================
+     6. 狀態與儲存
+     ========================================================= */
+  const $ = id => document.getElementById(id);
+  const STORE_KEY = 'math32-equality-console-trial-v1';
+  let store = { stars: {}, seenHelp: false, last: 0, bossBeaten: false };
+  try { store = Object.assign(store, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch (e) {}
+  const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) {} };
+  const totalStars = () => LEVELS.reduce((s, _, i) => s + (store.stars[i] || 0), 0);
+  const stageDone = s => LEVELS.every((lv, i) => lv.s !== s || (store.stars[i] || 0) > 0);
+  function mascotLevel() { let n = 0; while (n < LEVEL_STAGES && stageDone(n)) n++; return n; }
+  const bossUnlocked = () => mascotLevel() >= LEVEL_STAGES;
+  const stageLeft = s => LEVELS.filter((lv, i) => lv.s === s && !(store.stars[i] > 0)).length;
+
+  let li = 0, eq = null, hist = [], opCount = 0, early = 0, solved = false, pendingLevelUp = -1, mood = 'normal';
+  let selOp = null, bossHP = 100;
+  const blankInput = () => ({ neg: false, num: '', den: null });
+  let inp = blankInput();
+
+  /* =========================================================
+     7. 畫面更新
+     ========================================================= */
+  function renderMascot(wobble = false, hop = false) {
+    const m = $('mascot');
+    m.innerHTML = mascotSVG(mascotLevel(), mood, wobble);
+    m.classList.remove('hop'); if (hop) { void m.offsetWidth; m.classList.add('hop'); }
+    if (isBossLevel(li)) $('b-hero').innerHTML = mascotSVG(mascotLevel(), mood === 'shocked' ? 'worried' : mood, wobble);
+  }
+  function renderTitle(pop = false) {
+    const lv = mascotLevel(), c = $('chip-title');
+    c.textContent = `${MASCOT[lv].icon} Lv.${lv + 1} ${MASCOT[lv].title}${store.bossBeaten ? ' 🏆' : ''}`;
+    c.classList.remove('pop'); if (pop) { void c.offsetWidth; c.classList.add('pop'); }
+  }
+  function say(msg, cls = '', shake = false, wobble = false) {
+    const fb = $('feedback');
+    fb.className = `feedback ${cls}`;
+    $('fb-msg').innerHTML = msg;
+    void fb.offsetWidth; fb.classList.add('pop');
+    mood = { good: 'happy', warn: 'worried', bad: 'shocked' }[cls] || 'normal';
+    renderMascot(wobble, cls === 'good');
+    if (shake) { const b = $('board'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
+  }
+  function renderBoard(fresh) {
+    const lv = LEVELS[li];
+    $('stage-name').textContent = STAGES[lv.s].name;
+    $('chip-level').textContent = isBossLevel(li) ? `👿 第 ${li - BOSS_START + 1} / ${BOSS_ROUNDS} 回合` : `第 ${li + 1} / ${BOSS_START} 題`;
+    $('chip-stars').textContent = `⭐ ${totalStars()} / ${LEVELS.length * 3}`;
+    let html = `<div class="line start${hist.length ? '' : ' current'}"><span class="tag">題目</span>${eqHTML(lv)}</div>`;
+    hist.forEach((h, i) => {
+      const last = i === hist.length - 1;
+      html += `<div class="step${last && fresh ? ' fresh' : ''}">
+        <div class="step-head">${circ(i)} ${stepTitle(h.op, h.t)}</div>
+        <div class="step-raw">${rawSideHTML(h.prev.L, h.op, h.t)} ＝ ${rawSideHTML(h.prev.R, h.op, h.t)}</div>
+        <div class="line${last ? ' current' : ''}">${eqHTML(h.next)}</div>
+      </div>`;
+    });
+    const sheet = $('sheet');
+    sheet.innerHTML = html;
+    sheet.scrollTop = sheet.scrollHeight;
+    $('btn-undo').disabled = !hist.length || solved;
+  }
+  function renderOps() {
+    document.querySelectorAll('.op-btn').forEach(b => b.classList.toggle('sel', b.dataset.op === selOp));
+    $('op-row').classList.toggle('has-sel', !!selOp);
+    $('opword').textContent = selOp ? OPW[selOp] : '？';
+    renderGuide();
+  }
+  function renderOperand() {
+    let s;
+    if (!inp.num && inp.den === null) {
+      s = inp.neg ? '−' : `<span class="ph">${selOp ? '② 輸入數字' : '數字'}</span>`;
+    } else {
+      s = (inp.neg ? '−' : '') + (inp.den !== null ? frac(inp.num || '□', inp.den || '□') : inp.num);
+    }
+    $('operand-box').innerHTML = s + '<span class="cursor"></span>';
+    renderGuide();
+  }
+  // 合併鍵：沒選運算、也還沒輸入任何數字 →「我解完了」；否則 →「確定」
+  const isDoneMode = () => !selOp && inp.num === '' && inp.den === null && !inp.neg;
+  function renderGuide() {
+    const hasNum = !!inputTerm().t;
+    const doneMode = isDoneMode();
+    $('guide').textContent = !selOp ? '← ① 先選運算' : !hasNum ? '' : '③ 按確定 ✔';
+    $('operand-row').classList.toggle('await', !!selOp && !hasNum);
+    const ok = $('btn-ok');
+    ok.classList.toggle('ready', !!selOp && hasNum);
+    ok.classList.toggle('done-mode', doneMode);
+    ok.setAttribute('aria-label', doneMode ? '我解完了' : '確定');
+    $('ok-ico').textContent = doneMode ? '✅' : '✔';
+    $('ok-txt').textContent = doneMode ? '我解完了' : '確定';
+  }
+
+  /* ---------- 大魔王戰場 ---------- */
+  const bossSegStart = r => 100 - 20 * r;
+  function setBossHP(v) {
+    bossHP = Math.max(0, Math.round(v));
+    $('boss-hp-fill').style.width = `${bossHP}%`;
+    $('boss-hp-txt').textContent = `${bossHP} / 100`;
+  }
+  function setBossFace(face) { $('b-boss').innerHTML = bossSVG(face); }
+  function anim(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 1300); }
+  function fx(html, cls, ms = 1100) {
+    const d = document.createElement('div');
+    d.className = cls; d.innerHTML = html;
+    $('battle-fx').appendChild(d);
+    setTimeout(() => d.remove(), ms);
+  }
+  function bossHitSmall() {
+    const r = li - BOSS_START;
+    const floor = bossSegStart(r) - 20 + 4;
+    const dmg = Math.min(7, Math.max(0, bossHP - floor));
+    anim($('b-hero'), 'attack');
+    fx('⭐', 'shot', 480);
+    setTimeout(() => {
+      SFX.hit();
+      setBossHP(bossHP - dmg);
+      setBossFace('hit'); anim($('b-boss'), 'hit');
+      fx(`−${dmg}`, 'float dmg');
+      setTimeout(() => { if (!solved) setBossFace('normal'); }, 700);
+    }, 380);
+  }
+  function bossLaugh(text) {
+    setBossFace('laugh'); anim($('b-boss'), 'laugh');
+    fx(text, 'float taunt', 1200);
+    setTimeout(SFX.laugh, 120);
+    setTimeout(() => { if (!solved) setBossFace('normal'); }, 1000);
+  }
+  function bossCounter() {
+    setBossFace('laugh'); anim($('b-boss'), 'lunge');
+    setTimeout(() => anim($('b-hero'), 'hurt'), 220);
+    fx('還沒解完啦！哈哈！', 'float taunt', 1200);
+    setTimeout(() => { if (!solved) setBossFace('normal'); }, 1000);
+  }
+  function bossBigHit(final) {
+    const r = li - BOSS_START;
+    anim($('b-hero'), 'attack');
+    fx('🌟', 'shot big', 480);
+    setTimeout(() => {
+      SFX.hit();
+      setBossHP(bossSegStart(r) - 20);
+      if (final) {
+        setBossFace('defeated');
+        $('b-boss').classList.add('ko');
+        fx('K.O.!', 'float ko', 1600);
+      } else {
+        setBossFace('hit'); anim($('b-boss'), 'hit');
+        fx('−20！會心一擊！', 'float dmg', 1200);
+      }
+    }, 380);
+  }
+  const TAUNTS = ['哈哈！方程式變亂了！', '嘿嘿，這樣消不掉喔！', '天平越來越歪囉！', '你中計了！'];
+
+  /* =========================================================
+     8. 輸入、套用、上一步、我解完了
+     ========================================================= */
+  function selectOp(op) {
+    if (solved) return;
+    SFX.click();
+    selOp = selOp === op ? null : op;
+    renderOps(); renderOperand();
+  }
+  function pressKey(k) {
+    if (solved) return;
+    if (/^\d$/.test(k)) {
+      if (inp.den !== null) { if (inp.den.length < 3) inp.den += k; }
+      else if (inp.num.length < 3) inp.num += k;
+    } else if (k === '/') {
+      if (inp.den === null && inp.num !== '') inp.den = '';
+    } else if (k === '±') {
+      inp.neg = !inp.neg;
+    } else if (k === '⌫') {
+      if (inp.den !== null) { if (inp.den) inp.den = inp.den.slice(0, -1); else inp.den = null; }
+      else if (inp.num) inp.num = inp.num.slice(0, -1);
+      else inp.neg = false;
+    } else if (k === 'C') {
+      inp = blankInput();
+    }
+    renderOperand();
+  }
+  function inputTerm() {
+    if (inp.den === '') return { err: '分數還沒輸入分母喔！' };
+    if (inp.num === '') return { err: '② 再輸入一個數字，然後按「確定」！' };
+    const n = parseInt(inp.num, 10);
+    const d = inp.den === null ? 1 : parseInt(inp.den, 10);
+    if (d === 0) return { err: '分母不能是 0！' };
+    return { t: { k: 'c', v: q(inp.neg ? -n : n, d) } };
+  }
+
+  // 每一步之後的回饋（不扣命，只說明這一步發生了什麼）
+  function stepFeedback(P, N, op, t) {
+    const A = analyze(P), B = analyze(N);
+    if (A.solved) return { cls: 'warn', msg: `剛剛已經是「${X} ＝ 數字」了，其實已經解完囉！可以按「上一步」回去，再按「我解完了」。` };
+    const cRemoved = !A.xs.b.isZero() && B.xs.b.isZero();
+    const coefFixed = !A.xs.a.isOne() && B.xs.a.isOne();
+    if (cRemoved && coefFixed) return { cls: 'good', msg: '👍 加減的數和係數一次都處理好了！' };
+    if (cRemoved) return { cls: 'good', msg: `👍 ${qHTML(A.xs.b)} 消掉了！` };
+    if (coefFixed) {
+      if (!B.xs.b.isZero()) return { cls: 'good', msg: `👍 ${X} 前面的係數變成 1 了！不過加減的數也一起被${op === '*' ? '乘' : '除'}了，記得再處理它。` };
+      return { cls: 'good', msg: `👍 ${X} 前面的係數變成 1 了！` };
+    }
+    const k = t.v;
+    if (op === '+' || op === '-') {
+      const c = A.xs.b;
+      if (!c.isZero() && B.xs.b.eq(c.mul(q(2)))) {
+        return { cls: 'warn', msg: `${X} 那一邊的 ${qHTML(c)} 是「${c.n > 0 ? '正' : '負'}」的，${op === '+' ? '再加' : '再減'} ${qAbsHTML(k)} 反而變成 ${qHTML(B.xs.b)}！要用「${c.n > 0 ? '減' : '加'}」的才消得掉。` };
+      }
+      if (c.isZero()) {
+        return { cls: 'warn', msg: `${X} 那一邊本來沒有加減的數，加減消不掉 ${X} 前面的 ${qHTML(A.xs.a)}！${coefExplain(A.xs.a)}，要用「乘、除」。` };
+      }
+      return { cls: 'warn', msg: `${X} 那一邊還有 ${qHTML(B.xs.b)}，要加減「跟它一樣的數」才消得掉。` };
+    }
+    if (!A.xs.b.isZero()) return { cls: '', msg: `可以這樣做！不過 ${X} 那一邊還有加減的數，先消加減通常比較好算。` };
+    const c2 = B.xs.a;
+    if (op === '*' && k.eq(A.xs.a)) return { cls: 'warn', msg: `乘了係數本身，${X} 前面變成 ${qHTML(c2)}！要乘它的「倒數」才會變成 1。` };
+    if (op === '/' && k.mul(A.xs.a).isOne()) return { cls: 'warn', msg: `除以倒數，${X} 前面反而變成 ${qHTML(c2)}！要「乘」倒數，或「除以」係數本身。` };
+    if (c2.eq(q(-1))) return { cls: 'warn', msg: `${X} 前面變成 −1 了（−${X}），負號還要再處理喔！` };
+    return { cls: 'warn', msg: `${X} 前面變成 ${qHTML(c2)}，還不是 1。想想看：乘上哪個數，${X} 前面才會剛好變成 1？` };
+  }
+
+  let lastApplyAt = 0;   // 最近一次「確定」的時間，用來防止連按被當成「我解完了」
+  function apply() {
+    if (solved) return;
+    if (!selOp) return say('① 先選運算（＋ − × ÷），再輸入數字！', 'warn', true);
+    const r = inputTerm();
+    if (r.err) return say(r.err, 'warn', true);
+    const op = selOp, t = r.t;
+    if (t.v.isZero()) {
+      if (op === '*') return say(`兩邊同乘 0，${X} 也會跟著不見，不可以這樣做！`, 'warn', true);
+      if (op === '/') return say('不能除以 0！', 'warn', true);
+      return say('加減 0，方程式不會改變喔！', 'warn', true);
+    }
+    const prev = eq, next = applyOp(eq, op, t);
+    const fb = stepFeedback(prev, next, op, t);
+    let msg = fb.msg;
+    // 除以分數：照算、不算錯，但推薦乘倒數
+    if (op === '/' && t.v.d !== 1) {
+      msg += `<span class="tip">💡 小建議：除以 ${qParen(t.v)} 就是乘 ${qParen(t.v.inv())}，用乘倒數比較不容易算錯喔！</span>`;
+    }
+    hist.push({ op, t, prev, next });
+    lastApplyAt = Date.now();
+    eq = next;
+    opCount++;
+    selOp = null;
+    inp = blankInput();
+    renderBoard(true); renderOps(); renderOperand();
+    say(msg, fb.cls, false, true);
+    (fb.cls === 'good' ? SFX.good : fb.cls === 'warn' ? SFX.meh : SFX.step)();
+    if (isBossLevel(li)) {
+      if (fb.cls === 'good') bossHitSmall();
+      else if (fb.cls === 'warn') bossLaugh(TAUNTS[opCount % TAUNTS.length]);
+    }
+  }
+
+  function undo() {
+    if (solved || !hist.length) return;
+    SFX.click();
+    eq = hist.pop().prev;
+    renderBoard(false);
+    say('回到上一步了。（已經做過的步數還是會算進去喔）');
+  }
+
+  function done() {
+    if (solved) return;
+    const A = analyze(eq);
+    if (A.solved) return win();
+    early++;
+    SFX.bad();
+    const where = A.xSide === 'R' ? '右邊' : '左邊';
+    let m;
+    if (!A.xs.b.isZero()) m = `還沒解完！${where}除了 ${X}，還有 ${qHTML(A.xs.b)}，${X} 還沒有單獨留下。`;
+    else if (A.xs.a.eq(q(-1))) m = `還沒解完！${where}是 −${X}，不是 ${X}。−${X} 就是 (−1) × ${X}，還要再處理這個 −1！`;
+    else m = `還沒解完！${X} 前面還有 ${qHTML(A.xs.a)}，要讓 ${X} 前面變成 1。`;
+    say(`${m}<br>（提早說解完了：步數 +1）`, 'bad', true);
+    if (isBossLevel(li)) bossCounter();
+  }
+
+  // 合併鍵：有選運算或有輸入 → 確定這一步；什麼都沒有 → 我解完了
+  function okPress() {
+    if (solved) return;
+    if (!isDoneMode()) return apply();
+    if (Date.now() - lastApplyAt < 800) return;   // 剛按完確定又連按一下，不算「我解完了」
+    done();
+  }
+
+  /* =========================================================
+     9. 過關、升級、魔王、選題、說明視窗
+     ========================================================= */
+  function openModal(html) { $('modal').innerHTML = html; $('modal-bg').hidden = false; $('modal').scrollTop = 0; }
+  function closeModal() { $('modal-bg').hidden = true; }
+  function confetti(n = 30) {
+    const colors = ['#f59e0b', '#22c55e', '#3b82f6', '#ec4899', '#a855f7'];
+    for (let i = 0; i < n; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = `${Math.random() * 100}%`;
+      c.style.background = colors[i % colors.length];
+      c.style.animationDelay = `${Math.random() * 0.4}s`;
+      $('modal').appendChild(c);
+      setTimeout(() => c.remove(), 2200);
+    }
+  }
+  function pathListHTML(start, ops) {
+    let e = start;
+    return ops.map(([op, t]) => {
+      e = applyOp(e, op, t);
+      return `<li>${stepTitle(op, t)} → ${eqHTML(e)}</li>`;
+    }).join('');
+  }
+  const starsHTML = n => `<div class="big-stars">${'<span>⭐</span>'.repeat(n)}${'<span>☆</span>'.repeat(3 - n)}</div>`;
+
+  function win() {
+    solved = true;
+    const lv = LEVELS[li];
+    const steps = opCount + early, par = lv.best.length;
+    const stars = steps <= par ? 3 : steps <= par + 2 ? 2 : 1;
+    const lvBefore = mascotLevel();
+    store.stars[li] = Math.max(store.stars[li] || 0, stars);
+    const boss = isBossLevel(li);
+    const finalRound = boss && li === LEVELS.length - 1;
+    if (finalRound) store.bossBeaten = true;
+    save();
+    const lvAfter = mascotLevel();
+    pendingLevelUp = lvAfter > lvBefore ? lvAfter : -1;
+    renderBoard(false);
+    const A = analyze(eq);
+    const resultLine = A.xSide === 'R' ? `${qHTML(A.value)} ＝ ${X}，也就是 ${X} ＝ ${qHTML(A.value)}` : `${X} ＝ ${qHTML(A.value)}`;
+    const mine = hist.map(h => [h.op, h.t]);
+    const sameAsBest = mine.length === lv.best.length && mine.every(([op, t], i) => op === lv.best[i][0] && t.v.eq(lv.best[i][1].v));
+    mood = 'cheer'; renderMascot(false, true);
+    $('feedback').className = 'feedback good';
+    $('fb-msg').innerHTML = `🎉 解出來了！${resultLine}`;
+    const paths = `
+      <div class="path-box"><h3>✏️ 你的解法</h3><ol>${pathListHTML(lv, mine)}</ol></div>
+      ${sameAsBest ? '' : `<div class="path-box best"><h3>💡 最少步數的解法</h3><ol>${pathListHTML(lv, lv.best)}</ol></div>`}
+      ${lv.note ? `<div class="path-box best"><div class="note">📌 ${lv.note}</div></div>` : ''}`;
+    const sum = `<div class="sum">你用了 ${steps} 步（最少 ${par} 步）${early ? `，其中提早說解完了 ${early} 次` : ''}</div>`;
+
+    if (boss) {
+      bossBigHit(finalRound);
+      if (finalRound) {
+        SFX.levelUp();
+        setTimeout(() => openVictory(stars, sum + paths), 1400);
+        return;
+      }
+      SFX.win();
+      const r = li - BOSS_START;
+      setTimeout(() => {
+        openModal(`
+          <div class="win-mascot">${mascotSVG(mascotLevel(), 'cheer')}</div>
+          <h2>💥 打中失衡魔王！</h2>
+          <div class="result-eq">${resultLine}</div>
+          ${starsHTML(stars)}
+          ${sum}
+          <div class="next-lv boss">👿 魔王剩下 ${bossSegStart(r) - 20} / 100，再撐 ${BOSS_ROUNDS - r - 1} 回合就能打倒它！</div>
+          ${paths}
+          <div class="modal-actions">
+            <button type="button" class="btn btn-soft" data-act="retry">↺ 再試一次</button>
+            <button type="button" class="btn btn-boss" data-act="next">⚔️ 下一回合 →</button>
+          </div>`);
+      }, 800);
+      return;
+    }
+
+    SFX.win();
+    let nextLine = '';
+    if (pendingLevelUp < 0 && lvAfter < LEVEL_STAGES) {
+      nextLine = `<div class="next-lv">🧚 第${'一二三四'[lvAfter]}段還剩 ${stageLeft(lvAfter)} 題沒過關，全部完成後平平會升級成「${MASCOT[lvAfter + 1].title}」！</div>`;
+    } else if (pendingLevelUp < 0 && bossUnlocked() && !store.bossBeaten) {
+      nextLine = '<div class="next-lv boss">👿 失衡魔王在等你！到「選題」挑戰最終段的大魔王吧！</div>';
+    }
+    const nextBtn = pendingLevelUp >= 0
+      ? '<button type="button" class="btn btn-gold" data-act="levelup">🎉 平平要升級了！</button>'
+      : '<button type="button" class="btn btn-green" data-act="next">下一題 →</button>';
+    openModal(`
+      <div class="win-mascot">${mascotSVG(lvBefore, 'cheer')}</div>
+      <h2>🎉 解出來了！</h2>
+      <div class="result-eq">${resultLine}</div>
+      ${starsHTML(stars)}
+      ${sum}
+      ${nextLine}
+      ${paths}
+      <div class="modal-actions">
+        <button type="button" class="btn btn-soft" data-act="retry">↺ 再試一次</button>
+        ${nextBtn}
+      </div>`);
+    confetti();
+  }
+
+  function openLevelUp(lv) {
+    SFX.levelUp();
+    renderTitle(true);
+    mood = 'cheer'; renderMascot(false, true);
+    const m = MASCOT[lv];
+    const toBoss = lv >= LEVEL_STAGES;
+    openModal(`
+      <div class="lvup-stage"><div class="sunburst"></div><div class="lvup-hero">${mascotSVG(lv, 'cheer')}</div></div>
+      <p class="sum" style="margin:0">天平精靈平平升級了！</p>
+      <div class="lvup-title">${m.icon} Lv.${lv + 1} ${m.title}</div>
+      <p class="sum">新造型：${m.item}</p>
+      <div class="path-box best"><div class="note">📖 你學會了：${m.learned}</div></div>
+      ${toBoss ? '<div class="next-lv boss">👿 平平升到最高級了……遠方傳來可怕的笑聲！最終段的大魔王出現了！</div>' : ''}
+      <div class="modal-actions">
+        ${toBoss
+          ? '<button type="button" class="btn btn-boss" data-act="boss-intro">👿 挑戰大魔王 →</button>'
+          : '<button type="button" class="btn btn-green" data-act="next">繼續挑戰 →</button>'}
+      </div>`);
+    confetti(44);
+  }
+
+  function openBossIntro() {
+    SFX.boss();
+    openModal(`
+      <div class="lvup-stage"><div class="sunburst dark"></div><div class="lvup-hero">${bossSVG('laugh')}</div></div>
+      <h2>👿 失衡魔王出現了！</h2>
+      <p class="sum">「哈哈哈！我把所有的天平都弄歪了，看你怎麼讓它們平衡！」</p>
+      <div class="path-box best"><div class="note">⚔️ 共 ${BOSS_ROUNDS} 回合。每做對一步，平平就會打中魔王；走錯方向，魔王會嘲笑你；太早說解完了，魔王會反擊！一樣不扣命，步數越少星星越多。</div></div>
+      <div class="modal-actions"><button type="button" class="btn btn-boss" data-act="boss-start">⚔️ 迎戰！</button></div>`);
+  }
+
+  function openVictory(stars, details) {
+    renderTitle(true);
+    openModal(`
+      <div class="lvup-stage"><div class="sunburst"></div><div class="lvup-hero">${mascotSVG(mascotLevel(), 'cheer')}</div></div>
+      <h2>🏆 打倒失衡魔王了！</h2>
+      <div class="lvup-title">👑 等量公理大師・平平</div>
+      <p class="sum">天平全部恢復平衡！你用等量公理打倒了大魔王！</p>
+      ${starsHTML(stars)}
+      ${details}
+      <p class="sum">全部星星：⭐ ${totalStars()} / ${LEVELS.length * 3}　沒拿滿的題目可以再挑戰！</p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-soft" data-act="boss-again">🔁 再打一次魔王</button>
+        <button type="button" class="btn btn-green" data-act="levels">🗂️ 回選題挑戰星星</button>
+      </div>`);
+    confetti(60);
+  }
+
+  function openLocked() {
+    const left = LEVELS.filter((lv, i) => lv.s < LEVEL_STAGES && !(store.stars[i] > 0)).map((lv, _, arr) => LEVELS.indexOf(lv) + 1);
+    openModal(`
+      <div class="win-mascot">${mascotSVG(mascotLevel(), 'worried')}</div>
+      <h2>🔒 大魔王還不能挑戰</h2>
+      <p class="sum">要先完成前四段，讓平平升到 Lv.5「等量公理大師」，才能挑戰失衡魔王！</p>
+      <div class="next-lv">還沒過關的題目：第 ${left.join('、')} 題</div>
+      <div class="modal-actions"><button type="button" class="btn btn-green" data-act="levels">🗂️ 去選題</button></div>`);
+  }
+
+  function levelsHTML() {
+    return STAGES.map((st, si) => {
+      const isBoss = !!st.boss;
+      let badge;
+      if (isBoss) badge = store.bossBeaten ? '<span class="badge boss">🏆 已打倒</span>' : bossUnlocked() ? '<span class="badge boss">⚔️ 可以挑戰！</span>' : '<span class="badge locked">🔒 平平 Lv.5 才能挑戰</span>';
+      else badge = mascotLevel() > si ? `<span class="badge">${MASCOT[si + 1].icon} 已解鎖</span>` : `<span class="badge locked">🔒 ${MASCOT[si + 1].title}</span>`;
+      const lockedBoss = isBoss && !bossUnlocked();
+      return `
+      <div class="stage-title"><span>${isBoss ? '👿 ' : ''}${st.name}</span>${badge}</div>
+      <div class="level-grid">${LEVELS.map((lv, i) => (lv.s !== si ? '' : `
+        <button type="button" class="lv-cell${i === li ? ' cur' : ''}${isBoss ? ' boss' : ''}" data-go="${i}"${lockedBoss ? ' disabled' : ''}>
+          <span class="n">${isBoss ? `回合 ${i - BOSS_START + 1}` : i + 1}</span><span class="s">${lockedBoss ? '🔒' : '⭐'.repeat(store.stars[i] || 0) || '・・・'}</span>
+        </button>`)).join('')}</div>`;
+    }).join('');
+  }
+  function openLevels() {
+    const lv = mascotLevel();
+    openModal(`<h2>🗂️ 選擇題目</h2><p class="sum">目前：${MASCOT[lv].icon} Lv.${lv + 1} ${MASCOT[lv].title}${store.bossBeaten ? ' 🏆' : ''}　⭐ ${totalStars()} / ${LEVELS.length * 3}</p>${levelsHTML()}
+      <div class="modal-actions" style="margin-top:10px">
+        <button type="button" class="btn btn-soft" data-act="reset-all">🗑️ 清除紀錄</button>
+        <button type="button" class="btn btn-soft" data-act="close">關閉</button>
+      </div>`);
+  }
+  function openRules() {
+    openModal(`<h2>📒 口訣卡</h2>
+      <p class="sum">x 被做了什麼，就做相反的事</p>
+      <table class="rule-table">
+        <tr><th>x 被做了什麼</th><th>兩邊同時</th><th>例子</th></tr>
+        <tr><td>加 a</td><td class="do">減 a</td><td>${X} + 3 ＝ 5 → 同減 3</td></tr>
+        <tr><td>減 a</td><td class="do">加 a</td><td>${X} − 3 ＝ 5 → 同加 3</td></tr>
+        <tr><td>乘 a（a${X}）</td><td class="do">除以 a</td><td>3${X} ＝ 5 → ${frac(`3${X}`, 3)} ＝ ${frac(5, 3)}</td></tr>
+        <tr><td>除以 a（${frac(X, 'a')}）</td><td class="do">乘 a</td><td>${frac(X, 3)} ＝ 5 → 同乘 3</td></tr>
+        <tr><td>乘分數</td><td class="do">乘倒數，負號跟著走</td><td>−${frac(2, 3)}${X} ＝ 12 → 同乘 −${frac(3, 2)}</td></tr>
+      </table>
+      <div class="help-note">⚠️ 3 − ${X} 的 3 是「正 3」。消掉 3 之後還剩 −${X}，−${X} ＝ (−1) × ${X}，還沒解完！</div>
+      <div class="modal-actions"><button type="button" class="btn btn-soft" data-act="close">知道了</button></div>`);
+  }
+  function openHelp() {
+    openModal(`<div class="help-mascot">${mascotSVG(mascotLevel(), 'happy')}</div>
+      <h2>我是天平精靈「平平」！</h2>
+      <p class="sum">跟我一起用等量公理解方程式吧！</p>
+      <ol class="help-list">
+        <li>① 先選運算（＋ − × ÷）</li>
+        <li>② 再輸入數字（<b>±</b> 是負號，<b>／</b> 可以輸入分數，例如 −3/2）</li>
+        <li>③ 按右邊的大按鈕「✔ 確定」，等號兩邊就會同時做，黑板會寫出這一步</li>
+        <li>確定 ${X} 單獨留下了，再按同一顆大按鈕——沒選運算時，它會變成「✅ 我解完了」</li>
+      </ol>
+      <div class="help-note">❤️ 不扣命！步數越少，星星越多。<br>⚠️ 還沒解完就按「我解完了」，步數會 +1。<br>🧚 每完成一段，平平就會升級換新造型；升到最高級，就能挑戰大魔王！</div>
+      <div class="modal-actions"><button type="button" class="btn btn-green" data-act="close">開始！</button></div>`);
+  }
+
+  /* =========================================================
+     10. 載入關卡
+     ========================================================= */
+  function loadLevel(i, intro = true) {
+    li = Math.max(0, Math.min(LEVELS.length - 1, i));
+    if (isBossLevel(li) && !bossUnlocked()) li = 0;
+    const lv = LEVELS[li];
+    const boss = isBossLevel(li);
+    eq = { L: lv.L.map(t => ({ ...t })), R: lv.R.map(t => ({ ...t })) };
+    hist = []; opCount = 0; early = 0; solved = false; pendingLevelUp = -1; inp = blankInput(); selOp = null;
+    store.last = li; save();
+    document.body.classList.toggle('boss', boss);
+    $('battle').hidden = !boss;
+    if (boss) {
+      $('b-boss').classList.remove('ko', 'hit', 'laugh', 'lunge');
+      setBossFace('normal');
+      setBossHP(bossSegStart(li - BOSS_START));
+      $('battle-fx').innerHTML = '';
+    }
+    renderBoard(false); renderOps(); renderOperand(); renderTitle();
+    mood = 'normal'; renderMascot();
+    const firstOfStage = li === 0 || LEVELS[li - 1].s !== lv.s;
+    if (intro) say(firstOfStage ? `📌 ${STAGES[lv.s].rule}` : boss ? `👿 第 ${li - BOSS_START + 1} 回合！① 選運算 → ② 輸入數字 → ③ 確定。` : '① 先選運算，② 再輸入數字，③ 按確定。');
+  }
+  function goNext() {
+    const n = li + 1;
+    if (n >= LEVELS.length) { openLevels(); return; }
+    if (isBossLevel(n) && !bossUnlocked()) { openLocked(); return; }
+    if (n === BOSS_START) { openBossIntro(); return; }
+    closeModal(); loadLevel(n);
+  }
+
+  /* =========================================================
+     11. 事件
+     ========================================================= */
+  document.querySelectorAll('.op-btn').forEach(b => b.addEventListener('click', () => selectOp(b.dataset.op)));
+  document.querySelectorAll('.key[data-key]').forEach(b => b.addEventListener('click', () => { SFX.click(); pressKey(b.dataset.key); }));
+  // 放在第 3 章闖關網站的 equality-elf／equality-ceo 資料夾裡時，才顯示「🏠 回大廳」
+  if (/\/equality-(elf|ceo)\//.test(location.pathname) && window.top === window.self) $('btn-home').hidden = false;
+  $('btn-ok').addEventListener('click', okPress);
+  $('btn-undo').addEventListener('click', undo);
+  $('btn-hint').addEventListener('click', () => { SFX.click(); say(`💡 ${LEVELS[li].hint}`); });
+  $('btn-reset').addEventListener('click', () => { SFX.click(); loadLevel(li, false); say('重新開始這一題！'); });
+  $('btn-rules').addEventListener('click', () => { SFX.click(); openRules(); });
+  $('btn-levels').addEventListener('click', () => { SFX.click(); openLevels(); });
+  $('btn-help').addEventListener('click', () => { SFX.click(); openHelp(); });
+  $('btn-sound').addEventListener('click', () => { soundOn = !soundOn; $('btn-sound').textContent = soundOn ? '🔊' : '🔇'; SFX.click(); });
+  $('modal').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    SFX.click();
+    if (b.dataset.go !== undefined) {
+      const g = Number(b.dataset.go);
+      if (g === BOSS_START && !store.bossBeaten && !(store.stars[g] > 0)) { openBossIntro(); return; }
+      closeModal(); loadLevel(g); return;
+    }
+    const act = b.dataset.act;
+    if (act === 'close') closeModal();
+    else if (act === 'retry') { closeModal(); loadLevel(li, false); say('再試一次，看看能不能用更少的步數！'); }
+    else if (act === 'levelup') openLevelUp(pendingLevelUp);
+    else if (act === 'next') goNext();
+    else if (act === 'levels') openLevels();
+    else if (act === 'boss-intro') openBossIntro();
+    else if (act === 'boss-start' || act === 'boss-again') { closeModal(); loadLevel(BOSS_START); }
+    else if (act === 'reset-all' && confirm('確定要清除所有星星、等級和魔王紀錄，從第 1 題重新開始嗎？')) {
+      store = { stars: {}, seenHelp: true, last: 0, bossBeaten: false };
+      save(); closeModal(); loadLevel(0);
+    }
+  });
+  $('modal-bg').addEventListener('click', e => { if (e.target === $('modal-bg') && !solved) closeModal(); });
+  document.addEventListener('keydown', e => {
+    if (!$('modal-bg').hidden) {
+      if (e.key === 'Enter' || e.key === 'Escape') {
+        const b = $('modal').querySelector('.btn-gold, .btn-boss, .btn-green') || $('modal').querySelector('[data-act="close"]');
+        if (b) { e.preventDefault(); b.click(); }
+      }
+      return;
+    }
+    if (/^\d$/.test(e.key)) pressKey(e.key);
+    else if (e.key === '/') { e.preventDefault(); pressKey('/'); }
+    else if (e.key === 'Backspace') { e.preventDefault(); pressKey('⌫'); }
+    else if (e.key === '+') selectOp('+');
+    else if (e.key === '-') selectOp('-');
+    else if (e.key === '*') selectOp('*');
+    else if (e.key === 'Enter') { e.preventDefault(); okPress(); }
+  });
+
+  loadLevel(store.last || 0);
+  if (!store.seenHelp) { store.seenHelp = true; save(); openHelp(); }
+})();
+</script>
+</body>
+</html>
